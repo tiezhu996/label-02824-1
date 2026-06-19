@@ -3,6 +3,7 @@ version: '3.8'
 services:
   mysql:
     image: mysql:8.0
+    profiles: ["full", "backend"]
     environment:
       MYSQL_ROOT_PASSWORD: root123
       MYSQL_DATABASE: glaucoma_viz
@@ -15,13 +16,16 @@ services:
       - ./backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
       - ./backend/src/main/resources/data.sql:/docker-entrypoint-initdb.d/02-data.sql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
 
   backend:
     build: ./backend
+    profiles: ["full", "backend"]
     ports:
       - "8080:8080"
     environment:
@@ -33,13 +37,36 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/api/patients/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    restart: unless-stopped
 
-  frontend-user:
+  frontend-mock:
     build: ./frontend-user
+    profiles: ["mock"]
     ports:
       - "8081:80"
+    environment:
+      USE_MOCK: "true"
+    restart: unless-stopped
+
+  frontend-full:
+    build: ./frontend-user
+    profiles: ["full"]
+    ports:
+      - "8081:80"
+    environment:
+      USE_MOCK: "false"
+      API_BASE_URL: "/api"
+      BACKEND_URL: "http://backend:8080"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   mysql_data:
