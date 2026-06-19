@@ -18,6 +18,11 @@ public class PatientController {
 
     private final PatientService patientService;
 
+    @GetMapping("/health")
+    public Result<String> health() {
+        return Result.ok("ok");
+    }
+
     @GetMapping
     public Result<List<PatientVO>> getAllPatients() {
         log.info("GET /api/patients");

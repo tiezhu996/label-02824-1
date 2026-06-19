@@ -1,30 +1,31 @@
 /**
  * 青光眼数据 API 层
- * 当前使用 Mock 数据，后端就绪后切换 USE_MOCK = false 即可
- * 
+ * 通过 window.APP_CONFIG 控制 Mock/真实后端切换，无需改代码
+ *
  * 后端接口规范:
  * GET /api/patients          -> 返回 { code: 200, data: Patient[] }
  * GET /api/patients/heatmap  -> 返回 { code: 200, data: HeatmapCell[] }
  * GET /api/patients/network  -> 返回 { code: 200, data: { nodes: Node[], edges: Edge[] } }
- * GET /api/patients/stats    -> 返回 { code: 200, data: Stats }
+ *
+ * 运行时配置 (window.APP_CONFIG):
+ *   USE_MOCK: boolean - 是否使用Mock数据
+ *   API_BASE_URL: string - API基础路径，默认 '/api'
  */
 import axios from 'axios'
 import { generatePatients } from './mockData.js'
 
-const USE_MOCK = true
-const http = axios.create({ baseURL: '/api', timeout: 10000 })
+const config = window.APP_CONFIG || { USE_MOCK: true, API_BASE_URL: '/api' }
+const USE_MOCK = config.USE_MOCK
+const API_BASE_URL = config.API_BASE_URL || '/api'
 
-// Mock 数据缓存（保证多次调用数据一致）
+const http = axios.create({ baseURL: API_BASE_URL, timeout: 10000 })
+
 let cachedPatients = null
 function getMockPatients() {
   if (!cachedPatients) cachedPatients = generatePatients(200)
   return cachedPatients
 }
 
-/**
- * 获取全部患者数据
- * @returns {Promise<Array>} 患者列表
- */
 export async function fetchPatients() {
   if (USE_MOCK) {
     return getMockPatients()
@@ -33,10 +34,6 @@ export async function fetchPatients() {
   return res.data.data
 }
 
-/**
- * 获取热力图聚合数据
- * @returns {Promise<Array>} { glaucomaType, symptom, count, total }[]
- */
 export async function fetchHeatmapData() {
   if (USE_MOCK) {
     const patients = getMockPatients()
@@ -58,10 +55,6 @@ export async function fetchHeatmapData() {
   return res.data.data
 }
 
-/**
- * 获取网络图数据
- * @returns {Promise<{nodes: Array, edges: Array}>}
- */
 export async function fetchNetworkData() {
   if (USE_MOCK) {
     const patients = getMockPatients()
@@ -83,7 +76,6 @@ export async function fetchNetworkData() {
       p.symptoms.forEach(s => {
         addNode(s, 'symptom')
         addEdge(p.glaucomaType, s)
-        // 症状之间的共现
         p.symptoms.forEach(s2 => {
           if (s < s2) addEdge(s, s2)
         })
