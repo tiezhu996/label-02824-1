@@ -14,13 +14,20 @@
 
 ### Docker 一键启动（推荐）
 
-支持 Windows、macOS（含 M 系列芯片）、Linux 跨平台运行。
+支持 Windows、macOS（含 M 系列芯片）、Linux 跨平台运行。提供两个一键启动场景，通过 Compose `profiles` 切换，无需修改代码：
 
 ```bash
-docker-compose up --build -d
+# 场景 1：完整模式（mysql -> backend -> frontend，按健康状态依次启动）
+docker compose --profile full up --build -d
+# 访问 http://localhost:8081
+
+# 场景 2：Mock 模式（仅前端，使用前端内置 mock 数据，无需后端/数据库）
+docker compose --profile mock up --build -d
+# 访问 http://localhost:8082
 ```
 
-等待服务启动后访问 http://localhost:8081
+启动顺序由 `healthcheck` + `depends_on.condition: service_healthy` 自动保证：
+`mysql(healthy)` → `backend(healthy)` → `frontend-user`，避免出现「前端先于后端启动导致代理空指向」的问题。
 
 ### 手动启动
 
@@ -42,7 +49,9 @@ mvn spring-boot:run
 ```bash
 cd frontend-user
 npm install
-npm run dev
+npm run dev:mock   # 纯 mock 数据
+# 或
+npm run dev:real   # 走真实后端（需先启动 backend）
 ```
 
 开发模式访问 http://localhost:5173，Vite 会将 `/api` 代理到后端 8080 端口。
@@ -51,15 +60,24 @@ npm run dev
 
 | 服务 | 地址 | 说明 |
 |------|------|------|
-| 前端 | http://localhost:8081（Docker）/ http://localhost:5173（dev） | 可视化主界面 |
+| 前端（完整模式） | http://localhost:8081 | 调用真实后端 |
+| 前端（Mock 模式） | http://localhost:8082 | 仅使用前端 mock 数据 |
+| 前端（dev） | http://localhost:5173 | 本地开发，Vite 代理 |
 | 后端 API | http://localhost:8080 | Spring Boot REST API |
-| MySQL | localhost:3306 | 数据库（root/root123） |
+| MySQL | localhost:3306 | 数据库（root/root123，可经根目录 `.env` 覆写） |
 
 ## 使用说明
 
 - **无需登录**：直接访问前端地址即可使用
-- **Mock 模式**：前端默认使用 Mock 数据，无需后端即可演示
-- **对接后端**：修改 `frontend-user/src/api/glaucoma.js` 中 `USE_MOCK = false` 即可
+- **环境切换可配置（无需改代码、不依赖会被忽略的 dotenv 文件）**：
+  - 本地开发：通过 `cross-env` 在 npm 脚本中**内联**注入 `VITE_USE_MOCK`，跨平台一致
+    - `npm run dev:mock` → `VITE_USE_MOCK=true`
+    - `npm run dev:real` → `VITE_USE_MOCK=false`
+  - 容器构建：通过 `docker-compose.yml` 的 `build.args` 在镜像构建期注入
+    - `docker compose --profile mock up` → 前端镜像内 `VITE_USE_MOCK=true`
+    - `docker compose --profile full up` → 前端镜像内 `VITE_USE_MOCK=false`
+  - 仓库根目录与 `frontend-user/` 各保留一份 `.env.example` 作为参考；如需个性化覆盖可复制为 `.env.local`（被 git 忽略）
+- **接口契约保持不变**：`/api/patients`、`/api/patients/heatmap`、`/api/patients/network` 三个接口及其返回结构（`{code,data}`）与青光眼数据规范完全一致
 
 ### 常见问题
 

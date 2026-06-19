@@ -4,8 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "npm run dev:mock",
+    "dev:mock": "cross-env VITE_USE_MOCK=true VITE_API_BASE_URL=/api vite",
+    "dev:real": "cross-env VITE_USE_MOCK=false VITE_API_BASE_URL=/api vite",
+    "build": "npm run build:real",
+    "build:mock": "cross-env VITE_USE_MOCK=true VITE_API_BASE_URL=/api vite build",
+    "build:real": "cross-env VITE_USE_MOCK=false VITE_API_BASE_URL=/api vite build",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,6 +21,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.4",
+    "cross-env": "^7.0.3",
     "sass": "^1.71.1",
     "vite": "^5.1.6"
   }
