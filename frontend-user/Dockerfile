@@ -1,9 +1,12 @@
 # Stage 1: Build
 FROM --platform=$BUILDPLATFORM node:20-alpine AS builder
 WORKDIR /app
+ARG USE_MOCK=true
+ARG API_BASE_URL=/api
 COPY package.json ./
 RUN npm install --registry=https://registry.npmmirror.com
 COPY . .
+RUN printf "VITE_USE_MOCK=%s\nVITE_API_BASE_URL=%s\n" "$USE_MOCK" "$API_BASE_URL" > .env
 RUN npm run build
 
 # Stage 2: Serve

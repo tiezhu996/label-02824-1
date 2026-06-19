@@ -1,6 +1,6 @@
 /**
  * 青光眼数据 API 层
- * 当前使用 Mock 数据，后端就绪后切换 USE_MOCK = false 即可
+ * 通过环境变量 VITE_USE_MOCK 控制使用 Mock 数据或真实后端
  * 
  * 后端接口规范:
  * GET /api/patients          -> 返回 { code: 200, data: Patient[] }
@@ -11,8 +11,9 @@
 import axios from 'axios'
 import { generatePatients } from './mockData.js'
 
-const USE_MOCK = true
-const http = axios.create({ baseURL: '/api', timeout: 10000 })
+const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+const http = axios.create({ baseURL: API_BASE_URL, timeout: 10000 })
 
 // Mock 数据缓存（保证多次调用数据一致）
 let cachedPatients = null
