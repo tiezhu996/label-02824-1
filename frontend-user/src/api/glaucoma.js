@@ -1,17 +1,20 @@
 /**
  * 青光眼数据 API 层
- * 当前使用 Mock 数据，后端就绪后切换 USE_MOCK = false 即可
+ * 通过环境变量 VITE_USE_MOCK 控制是否使用 Mock 数据
+ * 
+ * 环境变量配置:
+ * - VITE_USE_MOCK=true   使用本地 Mock 数据（无需后端）
+ * - VITE_USE_MOCK=false  调用真实后端 API
  * 
  * 后端接口规范:
  * GET /api/patients          -> 返回 { code: 200, data: Patient[] }
  * GET /api/patients/heatmap  -> 返回 { code: 200, data: HeatmapCell[] }
  * GET /api/patients/network  -> 返回 { code: 200, data: { nodes: Node[], edges: Edge[] } }
- * GET /api/patients/stats    -> 返回 { code: 200, data: Stats }
  */
 import axios from 'axios'
 import { generatePatients } from './mockData.js'
 
-const USE_MOCK = true
+const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
 const http = axios.create({ baseURL: '/api', timeout: 10000 })
 
 // Mock 数据缓存（保证多次调用数据一致）
