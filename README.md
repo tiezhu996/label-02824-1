@@ -12,24 +12,51 @@
 
 ## 快速开始
 
-### Docker 一键启动（推荐）
+### 一键启动脚本（推荐）
 
-支持 Windows、macOS（含 M 系列芯片）、Linux 跨平台运行。
+项目提供 `start.sh` 脚本，支持多种启动场景，自动处理服务依赖和健康检查。
 
 ```bash
-docker-compose up --build -d
+# 给脚本添加执行权限（首次）
+chmod +x start.sh
+```
+
+**三种启动模式：**
+
+| 命令 | 场景 | 依赖 |
+|------|------|------|
+| `./start.sh mock -d` | Mock 模式（最快启动，仅前端，内置模拟数据） | 仅需 Docker |
+| `./start.sh real -d` | 完整模式（全栈真实接口） | 仅需 Docker |
+| `./start.sh dev` | 开发模式（本地热重载） | Node.js 18+、Java 17、Docker |
+
+其他命令：
+```bash
+./start.sh status   # 查看服务状态
+./start.sh logs     # 查看日志
+./start.sh stop     # 停止服务
+./start.sh down     # 停止并清理数据卷
+./start.sh rebuild  # 重新构建镜像
 ```
 
 等待服务启动后访问 http://localhost:8081
 
-### 手动启动
+### Docker Compose 直接启动
+
+```bash
+# Mock 模式（无需数据库和后端）
+docker-compose -f docker-compose.mock.yml up --build -d
+
+# 完整模式（前端 + 后端 + MySQL，自动等待依赖就绪）
+docker-compose up --build -d
+```
+
+### 本地开发启动
 
 **环境要求**：Node.js 18+、Java 17、MySQL 8.0
 
-1. 创建数据库并导入数据（schema.sql 含建库建表）：
+1. 启动 MySQL（可选，通过 Docker）：
 ```bash
-mysql -u root -p < backend/src/main/resources/schema.sql
-mysql -u root -p glaucoma_viz < backend/src/main/resources/data.sql
+docker-compose up -d mysql
 ```
 
 2. 启动后端：
@@ -42,7 +69,12 @@ mvn spring-boot:run
 ```bash
 cd frontend-user
 npm install
-npm run dev
+
+# 使用 Mock 数据（默认，无需后端）
+VITE_USE_MOCK=true npm run dev
+
+# 对接真实后端
+VITE_USE_MOCK=false npm run dev
 ```
 
 开发模式访问 http://localhost:5173，Vite 会将 `/api` 代理到后端 8080 端口。
@@ -52,19 +84,21 @@ npm run dev
 | 服务 | 地址 | 说明 |
 |------|------|------|
 | 前端 | http://localhost:8081（Docker）/ http://localhost:5173（dev） | 可视化主界面 |
-| 后端 API | http://localhost:8080 | Spring Boot REST API |
+| 后端 API | http://localhost:8080 | Spring Boot REST API（含 `/api/health` 健康检查） |
 | MySQL | localhost:3306 | 数据库（root/root123） |
 
-## 使用说明
+## 环境切换
 
-- **无需登录**：直接访问前端地址即可使用
-- **Mock 模式**：前端默认使用 Mock 数据，无需后端即可演示
-- **对接后端**：修改 `frontend-user/src/api/glaucoma.js` 中 `USE_MOCK = false` 即可
+- **无需修改代码**：通过构建参数或环境变量控制 Mock/真实后端切换
+- **容器启动自动依赖**：Docker Compose 配置健康检查，确保 MySQL 初始化完成、后端就绪后才启动前端
+- **默认 Mock 模式**：前端默认使用内置模拟数据，无需后端即可演示
+- **干净克隆可用**：所有配置文件都已提交 Git，clone 后可直接构建启动，无需额外创建文件
 
 ### 常见问题
 
 - **Docker 构建失败（如 exec format error）**：项目已支持 Windows / macOS M 系列 / Linux 跨平台，可尝试 `docker builder prune -f` 后重新构建
-- **前端无法访问后端**：检查后端是否已启动，开发模式下 Vite 将 `/api` 代理到 `localhost:8080`
+- **前端无法访问后端**：完整模式下已配置健康检查依赖，请等待后端完全启动（可通过 `./start.sh logs` 查看状态）
+- **开发模式切换数据源**：通过 `VITE_USE_MOCK` 环境变量控制，无需修改代码
 
 ## 功能特性
 
@@ -78,16 +112,18 @@ npm run dev
 
 ```
 ├── backend/                 # Spring Boot 后端
-│   ├── src/main/java/       # Controller、Service、Entity、Mapper
+│   ├── src/main/java/       # Controller、Service、Entity、Mapper（含 HealthController 健康检查）
 │   └── src/main/resources/  # schema.sql、data.sql、application.yml
 ├── frontend-user/           # Vue 3 前端
 │   └── src/
-│       ├── api/             # glaucoma.js（API 层）、mockData.js
+│       ├── api/             # glaucoma.js（API 层，通过环境变量切换数据源）、mockData.js
 │       ├── store/           # Pinia 状态（glaucoma.js）
 │       ├── views/            # GlaucomaDashboard.vue
 │       └── components/      # HeatmapView、ScatterView、ParallelView、NetworkView
 ├── docs/                    # 设计文档、接口文档
-├── docker-compose.yml
+├── docker-compose.yml       # 完整模式（mysql + backend + frontend）
+├── docker-compose.mock.yml  # Mock 模式（仅前端，模拟数据）
+├── start.sh                 # 一键启动脚本
 └── README.md
 ```
 
